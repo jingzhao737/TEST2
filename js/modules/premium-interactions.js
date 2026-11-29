@@ -504,6 +504,7 @@ if (!isMobileDevice) {
 
         let newHoveredIndex = -1;
         for (let i = 0; i < cardPageRects.length; i++) {
+          if (cards[i].classList.contains('is-entering')) continue;
           const r = cardPageRects[i];
           const p0 = projectPoint(r.left, r.top);
           const p1 = projectPoint(r.right, r.top);
@@ -670,6 +671,7 @@ if (!isMobileDevice) {
 } else {
   // === MOBILE SCROLL PREVIEW (SCROLL TILT & AUTO SWITCH) ===
   const workList = document.querySelector('.work-list');
+  const worksEl = workList?.closest('#work');
   const cards = document.querySelectorAll('.work-card');
   console.log('Premium Interactions JS Initialized (Mobile Scroll).', !!workList, cards.length);
 
@@ -755,6 +757,7 @@ if (!isMobileDevice) {
     }
 
     const checkVisibility = () => {
+      if (worksEl?.classList.contains('is-entry-pending') || worksEl?.classList.contains('is-entering')) return;
       let firstCardRect = cards[0].getBoundingClientRect();
       let lastCardRect = cards[cards.length - 1].getBoundingClientRect();
       let activeZoneY = window.innerHeight * 0.50;
@@ -770,6 +773,7 @@ if (!isMobileDevice) {
     }, { threshold: 0.01, rootMargin: '100px 0px 100px 0px' });
 
     observer.observe(workList);
+    worksEl?.addEventListener('worksentrycomplete', checkVisibility, { once: true });
 
     window.addEventListener('scroll', () => {
       if (!isObservedIntersecting) return;

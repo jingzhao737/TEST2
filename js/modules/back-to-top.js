@@ -42,51 +42,82 @@
   const thumb = document.getElementById('scrollThumb');
   if (!bar || !thumb) return;
 
-  // --- Generate tick marks between dot markers (based on section positions) ---
-  let ticksContainer = document.getElementById('scrollTicks');
-  function generateTicks() {
-    if (!ticksContainer) return;
-    ticksContainer.innerHTML = '';
-    let h = document.documentElement;
-    let totalH = h.scrollHeight - h.clientHeight;
-    if (totalH <= 0) return;
-    let dots = bar.querySelectorAll('.scroll-dot-marker');
-    for (let d = 0; d < dots.length - 1; d++) {
-      let elA = document.querySelector(dots[d].getAttribute('data-target'));
-      let elB = document.querySelector(dots[d + 1].getAttribute('data-target'));
-      if (!elA || !elB) continue;
-      let topA = (elA.getBoundingClientRect().top + h.scrollTop) / totalH * 100;
-      let topB = (elB.getBoundingClientRect().top + h.scrollTop) / totalH * 100;
-      if (topA >= topB) continue;
-      let step = (topB - topA) / 4;
-      for (let t = 1; t <= 3; t++) {
-        let pct = topA + step * t;
-        let tick = document.createElement('div');
-        tick.className = 'scroll-tick';
-        tick.style.top = pct + '%';
-        ticksContainer.appendChild(tick);
+  const root = document.documentElement;
+  const ticksContainer = document.getElementById('scrollTicks');
+  const dots = Array.from(bar.querySelectorAll('.scroll-dot-marker'));
+  const markers = dots.map(dot => ({ dot, section: document.querySelector(dot.dataset.target), top: 0 }));
+  let trackH = 0;
+  let maxScroll = 0;
+  let viewportHeight = 0;
+  let needsMeasurement = true;
+  let barFrame = 0;
+  let barVisible;
+
+  function renderBar() {
+    barFrame = 0;
+    const scrollTop = root.scrollTop;
+    if (needsMeasurement) {
+      needsMeasurement = false;
+      viewportHeight = root.clientHeight;
+      maxScroll = root.scrollHeight - viewportHeight;
+      trackH = bar.getBoundingClientRect().height;
+      for (const marker of markers) {
+        if (marker.section) marker.top = marker.section.getBoundingClientRect().top + scrollTop;
       }
+      if (maxScroll > 0) {
+        for (const { dot, section, top } of markers) {
+          if (section) dot.style.top = ((top + viewportHeight * 0.05) / maxScroll * 100) + '%';
+        }
+      }
+      if (ticksContainer) {
+        const ticks = document.createDocumentFragment();
+        for (let i = 0; i < markers.length - 1 && maxScroll > 0; i++) {
+          const a = markers[i];
+          const b = markers[i + 1];
+          if (!a.section || !b.section || a.top >= b.top) continue;
+          for (let j = 1; j <= 3; j++) {
+            const tick = document.createElement('div');
+            tick.className = 'scroll-tick';
+            tick.style.top = ((a.top + (b.top - a.top) * j / 4) / maxScroll * 100) + '%';
+            ticks.appendChild(tick);
+          }
+        }
+        ticksContainer.replaceChildren(ticks);
+      }
+    }
+
+    if (maxScroll > 0) {
+      thumb.style.setProperty('--scroll-translate-y', ((scrollTop / maxScroll - 0.5) * trackH) + 'px');
+    }
+    const visible = scrollTop >= viewportHeight * 0.5;
+    if (visible !== barVisible) {
+      barVisible = visible;
+      bar.classList.toggle('is-scroll-visible', visible);
     }
   }
 
-  // --- Show/hide based on scroll position (hide on hero, show after) ---
-  function updateVisibility() {
-    let heroH = window.innerHeight;
-    let scrolled = window.scrollY;
-    if (scrolled < heroH * 0.5) {
-      bar.style.opacity = '0';
-      bar.style.pointerEvents = 'none';
-    } else {
-      bar.style.opacity = '1';
-      bar.style.pointerEvents = 'auto';
-    }
+  function scheduleBar() {
+    if (!barFrame) barFrame = requestAnimationFrame(renderBar);
   }
-  bar.style.transition = 'opacity .4s var(--ease-out-expo)';
-  updateVisibility();
+
+  function invalidateBar() {
+    needsMeasurement = true;
+    scheduleBar();
+  }
+
+  renderBar();
+  window.addEventListener('scroll', scheduleBar, { passive: true });
+  window.addEventListener('resize', invalidateBar, { passive: true });
+  const resizeObserver = new ResizeObserver(invalidateBar);
+  resizeObserver.observe(document.body);
+  resizeObserver.observe(bar);
+  for (const { section } of markers) {
+    if (section) resizeObserver.observe(section);
+  }
+  document.fonts.ready.then(invalidateBar);
 
   // --- Add page bubbles to dot markers ---
   let dotLabels = { '#home': '00', '#work': '01', '#ice': '02', '#showcase': '03', '#motion': '04', '#about': '05' };
-  let dots = bar.querySelectorAll('.scroll-dot-marker');
 
   // --- smooth wheel scroll (declared early for bubble click) ---
   let wheelTarget = document.documentElement.scrollTop;
@@ -104,17 +135,11 @@
       if (Math.abs(diff) < 0.3) {
         wheelCurrent = wheelTarget;
         document.documentElement.scrollTop = wheelCurrent;
-        updatePosition();
-        positionDots();
-        updateVisibility();
         wheelRaf = null;
         return;
       }
       wheelCurrent += diff * 0.065;
       document.documentElement.scrollTop = wheelCurrent;
-      updatePosition();
-      positionDots();
-      updateVisibility();
       wheelRaf = requestAnimationFrame(tick);
     });
   }
@@ -132,72 +157,17 @@
       e.preventDefault();
       e.stopPropagation();
       e.stopImmediatePropagation();
-      let el = document.querySelector(targetId);
-      if (!el) return;
-      let totalH = document.documentElement.scrollHeight - document.documentElement.clientHeight;
-      let targetTop = el.getBoundingClientRect().top + document.documentElement.scrollTop - document.documentElement.clientHeight * 0.1;
-      targetScroll = Math.max(0, Math.min(totalH, targetTop));
-      bubbleLerpStartScroll = document.documentElement.scrollTop;
-      // Duration based on distance: min 600ms, max 1800ms
-      let scrollDist = Math.abs(targetScroll - bubbleLerpStartScroll);
-      let viewH = document.documentElement.clientHeight;
-      let screens = scrollDist / viewH;
-      bubbleLerpDuration = Math.max(600, Math.min(1800, 400 + screens * 320));
-      bubbleLerpStartTime = performance.now();
-      currentScroll = bubbleLerpStartScroll;
-      lerpActive = true;
-      lerpScroll();
+      scrollToSection(targetId);
     });
   });
 
   let dragging = false, startY = 0, startPageY = 0;
-  let trackH = 0;
-
-  function getMetrics(){
-    trackH = bar.getBoundingClientRect().height;
-  }
-
-  function updatePosition(){
-    if (trackH <= 0) getMetrics();
-    const h = document.documentElement;
-    const max = h.scrollHeight - h.clientHeight;
-    if (max <= 0) return;
-    const pct = h.scrollTop / max;
-    const shiftPx = (pct * 100 - 50) / 100 * trackH;
-    // Set CSS custom property to avoid overriding CSS transforms (like hover scale) with inline styles
-    thumb.style.setProperty('--scroll-translate-y', shiftPx + 'px');
-  }
-
-  function positionDots(){
-    const h = document.documentElement;
-    const totalH = h.scrollHeight - h.clientHeight;
-    if (totalH <= 0) return;
-    const dots = bar.querySelectorAll('.scroll-dot-marker');
-    dots.forEach(function(dot){
-      const targetId = dot.getAttribute('data-target');
-      const el = document.querySelector(targetId);
-      if (!el) return;
-      const elTop = el.getBoundingClientRect().top + h.scrollTop + h.clientHeight * 0.05;
-      const pct = elTop / totalH;
-      dot.style.top = (pct * 100) + '%';
-    });
-  }
-
-  getMetrics();
-  updatePosition();
-  positionDots();
-  generateTicks();
-
-  window.addEventListener('scroll', function(){ updatePosition(); positionDots(); generateTicks(); updateVisibility(); }, {passive: true});
-  window.addEventListener('resize', function(){ getMetrics(); updatePosition(); positionDots(); generateTicks(); updateVisibility(); }, {passive: true});
-
   let activeTimer = null;
 
   thumb.addEventListener('mousedown', function(e){
     dragging = true;
     startY = e.clientY;
     startPageY = window.scrollY;
-    getMetrics();
     clearTimeout(activeTimer);
     activeTimer = setTimeout(function() { thumb.classList.add('active'); }, 150);
     e.preventDefault();
@@ -206,7 +176,6 @@
     dragging = true;
     startY = e.touches[0].clientY;
     startPageY = window.scrollY;
-    getMetrics();
     clearTimeout(activeTimer);
     activeTimer = setTimeout(function() { thumb.classList.add('active'); }, 150);
     e.preventDefault();
@@ -215,22 +184,6 @@
   let targetScroll = 0;
   let currentScroll = 0;
   let lerpActive = false;
-
-  function getDotScrollPositions() {
-    const h = document.documentElement;
-    const totalH = h.scrollHeight - h.clientHeight;
-    if (totalH <= 0) return [];
-    const dots = bar.querySelectorAll('.scroll-dot-marker');
-    let positions = [];
-    dots.forEach(function(dot) {
-      let targetId = dot.getAttribute('data-target');
-      let el = document.querySelector(targetId);
-      if (!el) return;
-      let elTop = el.getBoundingClientRect().top + h.scrollTop + h.clientHeight * 0.05;
-      positions.push(elTop);
-    });
-    return positions;
-  }
 
   let bubbleLerpStartTime = 0;
   let bubbleLerpDuration = 0;
@@ -242,11 +195,10 @@
     let speed = 0.2;
     // snap damping: magnetic pull near dot anchors (drag only)
     if (dragging) {
-      let dots = getDotScrollPositions();
-      let totalH = document.documentElement.scrollHeight - document.documentElement.clientHeight;
-      let snapZone = totalH * 0.06;
-      for (let i = 0; i < dots.length; i++) {
-        let dist = Math.abs(currentScroll - dots[i]);
+      const snapZone = maxScroll * 0.06;
+      for (const { section, top } of markers) {
+        if (!section) continue;
+        const dist = Math.abs(currentScroll - (top + viewportHeight * 0.05));
         if (dist < snapZone) {
           speed = 0.03 + (dist / snapZone) * 0.17;
           break;
@@ -266,9 +218,6 @@
         bubbleLerpStartTime = 0;
       }
       document.documentElement.scrollTop = currentScroll;
-      updatePosition();
-      positionDots();
-      updateVisibility();
       if (lerpActive) requestAnimationFrame(lerpScroll);
       return;
     }
@@ -278,20 +227,15 @@
       lerpActive = false;
     }
     document.documentElement.scrollTop = currentScroll;
-    updatePosition();
-    positionDots();
-    updateVisibility();
     if (lerpActive) requestAnimationFrame(lerpScroll);
   }
 
   document.addEventListener('mousemove', function(e){
     if (!dragging) return;
-    getMetrics();
     const dy = e.clientY - startY;
-    const totalH = document.documentElement.scrollHeight - document.documentElement.clientHeight;
-    if (totalH <= 0) return;
-    targetScroll = startPageY + dy / trackH * totalH;
-    targetScroll = Math.max(0, Math.min(totalH, targetScroll));
+    if (maxScroll <= 0 || trackH <= 0) return;
+    targetScroll = startPageY + dy / trackH * maxScroll;
+    targetScroll = Math.max(0, Math.min(maxScroll, targetScroll));
     if (!lerpActive) {
       currentScroll = document.documentElement.scrollTop;
       lerpActive = true;
@@ -300,12 +244,10 @@
   });
   document.addEventListener('touchmove', function(e){
     if (!dragging) return;
-    getMetrics();
     const dy = e.touches[0].clientY - startY;
-    const totalH = document.documentElement.scrollHeight - document.documentElement.clientHeight;
-    if (totalH <= 0) return;
-    targetScroll = startPageY + dy / trackH * totalH;
-    targetScroll = Math.max(0, Math.min(totalH, targetScroll));
+    if (maxScroll <= 0 || trackH <= 0) return;
+    targetScroll = startPageY + dy / trackH * maxScroll;
+    targetScroll = Math.max(0, Math.min(maxScroll, targetScroll));
     if (!lerpActive) {
       currentScroll = document.documentElement.scrollTop;
       lerpActive = true;
@@ -329,7 +271,6 @@
   bar.addEventListener('mousedown', function(e){
     // Skip if clicking thumb or bubble
     if (e.target === thumb || e.target.closest('.scroll-bubble') || e.target.closest('.scroll-dot-marker')) return;
-    getMetrics();
     const rect = bar.getBoundingClientRect();
     const totalH = document.documentElement.scrollHeight - document.documentElement.clientHeight;
     const pct = (e.clientY - rect.top) / rect.height;
@@ -337,12 +278,13 @@
   });
 
   bar.addEventListener('click', function(e){
-    // If bubble was clicked, the bubble handler already took care of it
     if (e.target.closest('.scroll-bubble')) return;
     const dot = e.target.closest('.scroll-dot-marker');
-    if (!dot) return;
-    const targetId = dot.getAttribute('data-target');
-    let el = document.querySelector(targetId);
+    if (dot) scrollToSection(dot.dataset.target);
+  });
+
+  function scrollToSection(targetId) {
+    const el = document.querySelector(targetId);
     if (!el) return;
     let totalH = document.documentElement.scrollHeight - document.documentElement.clientHeight;
     let targetTop = el.getBoundingClientRect().top + document.documentElement.scrollTop - document.documentElement.clientHeight * 0.1;
@@ -354,9 +296,11 @@
     bubbleLerpDuration = Math.max(600, Math.min(1800, 400 + screens * 320));
     bubbleLerpStartTime = performance.now();
     currentScroll = bubbleLerpStartScroll;
-    lerpActive = true;
-    lerpScroll();
-  });
+    if (!lerpActive) {
+      lerpActive = true;
+      lerpScroll();
+    }
+  }
 
   // --- smooth wheel scroll ---
 
@@ -409,13 +353,12 @@
     }
 
     e.preventDefault();
-    let totalH = document.documentElement.scrollHeight - document.documentElement.clientHeight;
     if (!wheelRaf) {
       wheelCurrent = document.documentElement.scrollTop;
       wheelTarget = wheelCurrent;
     }
     wheelTarget += e.deltaY * 1.2;
-    wheelTarget = Math.max(0, Math.min(totalH, wheelTarget));
+    wheelTarget = Math.max(0, Math.min(maxScroll, wheelTarget));
     startWheelLerp();
   }, {passive: false});
 })();

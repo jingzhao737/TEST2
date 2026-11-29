@@ -10,6 +10,7 @@
   canvas.style.height = '100vh';
   canvas.style.zIndex = '9999';
   canvas.style.pointerEvents = 'none';
+  canvas.style.visibility = 'hidden';
 
   const ctx = canvas.getContext('2d');
   
@@ -53,6 +54,7 @@
   let targetX = 0;
   let targetY = 0;
   let isFirstDraw = true;
+  let canvasVisible = false;
 
   function isInteractive(target) {
     if (!target) return false;
@@ -68,6 +70,7 @@
 
   // Handle mousedown/touchstart
   function handleStart(x, y, target, e) {
+    if (target.closest?.('#navThemeAnchor, .ice-container, .zoom-slider')) return;
     let clickX = x;
     let clickY = y;
     
@@ -224,6 +227,14 @@
 
   // Animation Loop
   function loop() {
+    requestAnimationFrame(loop);
+    const distanceToTarget = Math.hypot(targetX - cX, targetY - cY);
+    const hasEffects = isDrawing || distanceToTarget > 0.5 || segments.length > 0 || sparks.length > 0 || ripples.length > 0;
+    if (hasEffects !== canvasVisible) {
+      canvasVisible = hasEffects;
+      canvas.style.visibility = hasEffects ? 'visible' : 'hidden';
+    }
+    if (!hasEffects) return;
     ctx.clearRect(0, 0, width, height);
     
     const now = Date.now();
@@ -232,8 +243,7 @@
     ctx.globalCompositeOperation = 'screen'; // Enable additive blending for realistic neon glow overlay
 
     // LERP drawing position to match custom cursor LERP delay (0.09)
-    const distToTarget = Math.sqrt(Math.pow(targetX - cX, 2) + Math.pow(targetY - cY, 2));
-    if (isDrawing || distToTarget > 0.5) {
+    if (isDrawing || distanceToTarget > 0.5) {
       cX += (targetX - cX) * 0.09;
       cY += (targetY - cY) * 0.09;
 
@@ -516,7 +526,6 @@
     ctx.globalAlpha = 1.0;
     ctx.globalCompositeOperation = 'source-over'; // Reset blending mode
 
-    requestAnimationFrame(loop);
   }
 
   requestAnimationFrame(loop);

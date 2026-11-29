@@ -9,6 +9,7 @@ document.querySelectorAll('.work-card').forEach(function(card) {
   function openCard(e) {
     if (window.__isDraggingTheme) return;
     if (card.getAttribute('data-clicked') === 'true') return;
+    window.__finishWorksEntrance?.();
     card.setAttribute('data-clicked', 'true');
 
     // Create click coordinates relative to card

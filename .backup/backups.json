@@ -1,12 +1,5 @@
 [
   {
-    "step": 187,
-    "timestamp": "2026-06-17 01:50:23",
-    "description": "fix play card click sound on fallback 3D clicks and resolve mobile audio context suspension",
-    "folder": "step_187_fix_play_card_click_sound_on_fallback_3D_clicks_and_resolve_mobile_audio_context_suspension",
-    "is_auto": false
-  },
-  {
     "step": 188,
     "timestamp": "2026-06-17 01:50:58",
     "description": "docs update walkthrough with works card audio fix",
@@ -137,6 +130,13 @@
     "timestamp": "2026-08-15 20:24:57",
     "description": "title char reveal + sou whoosh tuning + cursor snap gating + vite watch ignore",
     "folder": "step_206_title_char_reveal_+_sou_whoosh_tuning_+_cursor_snap_gating_+_vite_watch_ignore",
+    "is_auto": false
+  },
+  {
+    "step": 207,
+    "timestamp": "2026-11-30 07:25:27",
+    "description": "Optimize portfolio loading and 3D interactions",
+    "folder": "step_207_Optimize_portfolio_loading_and_3D_interactions",
     "is_auto": false
   }
 ]

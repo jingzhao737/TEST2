@@ -225,6 +225,7 @@ function openDetail(data, heroImg, pushState) {
     }
   }
   isRouteTransitioning = true;
+  window.__finishWorksEntrance?.();
 
   if (pushState === undefined) pushState = true;
   savedScrollY = window.scrollY;
@@ -443,7 +444,7 @@ function closeDetail(popState) {
         dispatchWakeupEvents();
 
         if (popState) {
-          history.replaceState(null, '', ' ' + window.location.pathname + location.hash.replace(ROUTE_PREFIX, '#work'));
+          history.replaceState(null, '', window.location.pathname + window.location.search + '#work');
         }
       }
     });

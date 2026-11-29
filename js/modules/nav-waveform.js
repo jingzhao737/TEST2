@@ -1,49 +1,6 @@
+import { backgroundAudios, fadeOutAndPause, playAudioWithFade } from './background-audio.js';
 ;// ═══════════ NAV WAVEFORM (Audio Analyser reactive) ═══════════
 (function(){
-  if (!window.__fadeOutAndPause) {
-    window.__fadeOutAndPause = function(audio, duration = 300, resetTime = false) {
-      if (!audio) return;
-      if (audio.paused) {
-        if (resetTime) audio.currentTime = 0;
-        return;
-      }
-      if (audio.__fadeTimer) {
-        clearInterval(audio.__fadeTimer);
-      }
-      const startVol = audio.__originalVolume || (audio.__originalVolume = audio.volume) || 0.6;
-      const steps = 15;
-      const interval = duration / steps;
-      let currentStep = 0;
-      
-      audio.__fadeTimer = setInterval(() => {
-        currentStep++;
-        let vol = startVol * (1 - currentStep / steps);
-        if (vol <= 0.01) {
-          clearInterval(audio.__fadeTimer);
-          audio.__fadeTimer = null;
-          audio.pause();
-          audio.volume = startVol;
-          if (resetTime) audio.currentTime = 0;
-        } else {
-          audio.volume = vol;
-        }
-      }, interval);
-    };
-  }
-
-  if (!window.__playAudioWithFade) {
-    window.__playAudioWithFade = function(audio) {
-      if (!audio) return;
-      if (audio.__fadeTimer) {
-        clearInterval(audio.__fadeTimer);
-        audio.__fadeTimer = null;
-      }
-      const startVol = audio.__originalVolume || (audio.__originalVolume = audio.volume) || 0.6;
-      audio.volume = startVol;
-      audio.play().catch(() => {});
-    };
-  }
-
   let waveCanvas = document.getElementById('navWaveform');
   if (!waveCanvas) return;
   let ctx = waveCanvas.getContext('2d');
@@ -122,7 +79,6 @@
     if (!audioCtx || !analyser) return;
     if (!sourceNodes.has(audioElement)) {
       try {
-        audioElement.crossOrigin = "anonymous";
         const source = audioCtx.createMediaElementSource(audioElement);
         source.connect(analyser);
         
@@ -173,16 +129,7 @@
     let time = Date.now() * 0.0028;
 
     // Proactively scan for any playing bgAudios and connect them dynamically
-    let playingAudio = null;
-    if (window.__bgAudios) {
-      for (let i = 0; i < window.__bgAudios.length; i++) {
-        const a = window.__bgAudios[i];
-        if (a && !a.paused) {
-          playingAudio = a;
-          break;
-        }
-      }
-    }
+    const playingAudio = backgroundAudios.find(audio => !audio.paused);
 
     if (playingAudio) {
       if (!audioCtx) initAudioAnalyser();
@@ -372,7 +319,6 @@
   window.addEventListener('resize', initSize);
 
   function onVolumeDragStart(e) {
-    initSharedAudios();
     if (!audioCtx) initAudioAnalyser();
     if (audioCtx) resumeCtx();
 
@@ -437,20 +383,6 @@
   waveCanvas.addEventListener('mousedown', onVolumeDragStart);
   waveCanvas.addEventListener('touchstart', onVolumeDragStart, { passive: false });
 
-  // Initialize shared audio files in case hanging-circles.js didn't run
-  function initSharedAudios() {
-    if (!window.__bgAudios) {
-      window.__bgAudios = [
-        new Audio('sound/01.mp3'),
-        new Audio('sound/02.mp3'),
-        new Audio('sound/03.mp3'),
-        new Audio('sound/04.mp3')
-      ];
-      window.__bgAudios.forEach(function(a) { a.loop = true; a.volume = 0.6; });
-      window.__currentTrackIdx = 0;
-    }
-  }
-
   let nextBtn = document.getElementById('navNextBtn');
 
   function updateNextBtnState() {
@@ -465,12 +397,11 @@
   window.__updateNextBtnState = updateNextBtnState;
 
   function togglePlayPause() {
-    initSharedAudios();
     
     let isPlaying = window.__audioPlaying === true;
     if (isPlaying) {
       // Pause track with smooth fade out
-      window.__bgAudios.forEach(a => window.__fadeOutAndPause(a, 400, false));
+      backgroundAudios.forEach(a => fadeOutAndPause(a, 400, false));
       window.__audioPlaying = false;
       // Sync desktop circles (unlatch all)
       if (typeof window.__unlatchAll === 'function') {
@@ -479,12 +410,12 @@
     } else {
       // Play current track
       let idx = window.__currentTrackIdx || 0;
-      window.__bgAudios.forEach((a, i) => {
+      backgroundAudios.forEach((a, i) => {
         if (i !== idx) {
-          window.__fadeOutAndPause(a, 300, true);
+          fadeOutAndPause(a, 300, true);
         }
       });
-      window.__playAudioWithFade(window.__bgAudios[idx]);
+      playAudioWithFade(backgroundAudios[idx]);
       window.__audioPlaying = true;
       // Sync desktop circles (latch corresponding disc)
       if (typeof window.__latchDisc === 'function') {
@@ -498,17 +429,16 @@
   if (nextBtn) {
     nextBtn.addEventListener('click', function(e) {
       e.stopPropagation(); // Avoid triggering waveCanvas play/pause toggle
-      initSharedAudios();
       
       let nextIdx = ((window.__currentTrackIdx || 0) + 1) % 4;
       window.__currentTrackIdx = nextIdx;
       
       // Stop current & play next
-      window.__bgAudios.forEach((a, i) => {
-        window.__fadeOutAndPause(a, 350, true);
+      backgroundAudios.forEach((a, i) => {
+        fadeOutAndPause(a, 350, true);
       });
       
-      window.__playAudioWithFade(window.__bgAudios[nextIdx]);
+      playAudioWithFade(backgroundAudios[nextIdx]);
       window.__audioPlaying = true;
       window.__waveAmp = 1.8; // Awwwards-level: spike the soundwave amplitude on skip!
       

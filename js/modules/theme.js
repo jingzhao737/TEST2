@@ -8,6 +8,8 @@
   let stringEl = document.getElementById('themePullString');
   let anchor = document.getElementById('navThemeAnchor');
   let menuBtn = document.getElementById('navMenuBtn');
+  const backdrop = document.getElementById('themeBackdrop');
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   if (!btn) return;
 
   // Position the anchor div to align with the nav-menu-btn center
@@ -87,7 +89,7 @@
     pullY = Math.min(pullY, maxPull);
 
     wrapper.style.transform = 'translateX(-50%) translateY(' + pullY + 'px)';
-    stringEl.style.height = (pullY + 14) + 'px';
+    stringEl.style.transform = 'translateX(-50%) scaleY(' + (1 + pullY / 14) + ')';
     if (pullY >= dragEnd && !toggled) {
       btn.style.borderColor = 'var(--accent)';
       btn.style.boxShadow = '0 0 16px var(--accent-glow)';
@@ -109,7 +111,7 @@
   function springBack() {
     inMotion = true;
     wrapper.style.transition = 'transform .7s cubic-bezier(.34,1.56,.64,1)';
-    stringEl.style.transition = 'height .7s cubic-bezier(.34,1.56,.64,1)';
+    stringEl.style.transition = 'transform .7s cubic-bezier(.34,1.56,.64,1)';
     btn.style.transition = 'border-color .3s, box-shadow .3s';
     setPull(0);
     btn.style.borderColor = '';
@@ -123,11 +125,10 @@
   }
 
   function bounceBack() {
-    let bounceY = pullY;
     inMotion = true;
     // Animate back with a nice spring — overshoot then settle
     wrapper.style.transition = 'transform .65s cubic-bezier(.34,1.56,.64,1)';
-    stringEl.style.transition = 'height .65s cubic-bezier(.34,1.56,.64,1)';
+    stringEl.style.transition = 'transform .65s cubic-bezier(.34,1.56,.64,1)';
     btn.style.transition = 'border-color .3s, box-shadow .3s';
     setPull(0);
     btn.style.borderColor = '';
@@ -142,10 +143,17 @@
   }
 
   function doToggle() {
+    const previousBackground = backdrop && !reduceMotion.matches
+      ? getComputedStyle(document.body).backgroundColor
+      : null;
     document.documentElement.classList.toggle('light');
     const isLightMode = document.documentElement.classList.contains('light');
     localStorage.setItem('theme', isLightMode ? 'light' : 'dark');
     window.dispatchEvent(new CustomEvent('themeChanged', { detail: { isLight: isLightMode } }));
+    if (previousBackground) {
+      backdrop.style.backgroundColor = previousBackground;
+      backdrop.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, easing: 'ease-out' });
+    }
   }
 
   // ── Drag Overlay ──
@@ -218,7 +226,6 @@
   }
 
   setPull(0);
-  stringEl.style.height = '14px';
 
   [wrapper, btn].forEach(function(el) {
     el.addEventListener('mousedown', onStart);
@@ -228,4 +235,5 @@
   document.addEventListener('touchmove', onMove, { passive: false });
   document.addEventListener('mouseup', onEnd);
   document.addEventListener('touchend', onEnd);
+  document.addEventListener('touchcancel', onEnd);
 })();

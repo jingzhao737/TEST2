@@ -1,19 +1,8 @@
 import * as THREE from 'three';
+import { backgroundAudios, fadeOutAndPause, playAudioWithFade } from './background-audio.js';
 
 ;// ═══════════ HANGING CIRCLES ═══════════
 (function() {
-  // Initialize shared global audio files so mobile can play them
-  if (!window.__bgAudios) {
-    window.__bgAudios = [
-      new Audio('sound/01.mp3'),
-      new Audio('sound/02.mp3'),
-      new Audio('sound/03.mp3'),
-      new Audio('sound/04.mp3')
-    ];
-    window.__bgAudios.forEach(function(a) { a.loop = true; a.volume = 0.6; });
-    window.__currentTrackIdx = 0;
-  }
-
   const canvas = document.getElementById('framesCanvas');
   
   if (!canvas) return;
@@ -365,52 +354,8 @@ import * as THREE from 'three';
   }
   scheduleWind();
 
-  if (!window.__fadeOutAndPause) {
-    window.__fadeOutAndPause = function(audio, duration = 300, resetTime = false) {
-      if (!audio) return;
-      if (audio.paused) {
-        if (resetTime) audio.currentTime = 0;
-        return;
-      }
-      if (audio.__fadeTimer) {
-        clearInterval(audio.__fadeTimer);
-      }
-      const startVol = audio.__originalVolume || (audio.__originalVolume = audio.volume) || 0.6;
-      const steps = 15;
-      const interval = duration / steps;
-      let currentStep = 0;
-      
-      audio.__fadeTimer = setInterval(() => {
-        currentStep++;
-        let vol = startVol * (1 - currentStep / steps);
-        if (vol <= 0.01) {
-          clearInterval(audio.__fadeTimer);
-          audio.__fadeTimer = null;
-          audio.pause();
-          audio.volume = startVol;
-          if (resetTime) audio.currentTime = 0;
-        } else {
-          audio.volume = vol;
-        }
-      }, interval);
-    };
-  }
-
-  if (!window.__playAudioWithFade) {
-    window.__playAudioWithFade = function(audio) {
-      if (!audio) return;
-      if (audio.__fadeTimer) {
-        clearInterval(audio.__fadeTimer);
-        audio.__fadeTimer = null;
-      }
-      const startVol = audio.__originalVolume || (audio.__originalVolume = audio.volume) || 0.6;
-      audio.volume = startVol;
-      audio.play().catch(() => {});
-    };
-  }
-
   // --- audio players for each disc ---
-  let audios = window.__bgAudios;
+  const audios = backgroundAudios;
   let prevHoveredIdx = -1;
 
   function handleAudioHover(newIdx) {
@@ -419,10 +364,10 @@ import * as THREE from 'three';
       window.__audioPlaying = true;
       return;
     }
-    if (newIdx === prevHoveredIdx) return;
+    if (newIdx === prevHoveredIdx || navigator.userActivation?.hasBeenActive === false) return;
     // Stop previous
     if (prevHoveredIdx >= 0 && prevHoveredIdx < 4) {
-      window.__fadeOutAndPause(audios[prevHoveredIdx], 300, true);
+      fadeOutAndPause(audios[prevHoveredIdx], 300, true);
     }
     // Play new
     if (newIdx >= 0 && newIdx < 4) {
@@ -432,7 +377,7 @@ import * as THREE from 'three';
         targetAudio.__fadeTimer = null;
       }
       targetAudio.currentTime = 0;
-      window.__playAudioWithFade(targetAudio);
+      playAudioWithFade(targetAudio);
       window.__audioPlaying = true;
       window.__currentTrackIdx = newIdx;
       if (window.__updateNextBtnState) window.__updateNextBtnState();
@@ -447,9 +392,9 @@ import * as THREE from 'three';
   window.__navWaveForcePlay = function(idx) {
     window.__currentTrackIdx = idx;
     for (let i = 0; i < audios.length; i++) {
-      if (i !== idx) { window.__fadeOutAndPause(audios[i], 300, true); }
+      if (i !== idx) { fadeOutAndPause(audios[i], 300, true); }
     }
-    window.__playAudioWithFade(audios[idx]);
+    playAudioWithFade(audios[idx]);
     window.__audioPlaying = true;
     prevHoveredIdx = idx;
     if (window.__updateNextBtnState) window.__updateNextBtnState();
@@ -458,7 +403,7 @@ import * as THREE from 'three';
   // Nav wave stop hook
   window.__navWaveStop = function(idx) {
     if (audios && audios[idx]) {
-      window.__fadeOutAndPause(audios[idx], 350, true);
+      fadeOutAndPause(audios[idx], 350, true);
     }
     window.__audioPlaying = false;
     if (window.__updateNextBtnState) window.__updateNextBtnState();
@@ -864,19 +809,8 @@ import * as THREE from 'three';
     for (let i = 0; i < thumbs.length; i++) {
       let t = thumbs[i];
 
-      // Staggered entry handling on load (waits for loader to finish)
+      // Staggered disc entrance.
       if (t.entering) {
-        if (!window.loaderFinished) {
-          t.x = t.restX + (i % 2 === 0 ? -45 : 45);
-          t.y = -200;
-          t.vx = 0; t.vy = 0;
-          continue;
-        } else {
-          if (!window.__hasResizedAfterLoader) {
-            window.__hasResizedAfterLoader = true;
-            resize();
-          }
-        }
         if (t.delayFrames > 0) {
           t.delayFrames--;
           t.x = t.restX + (i % 2 === 0 ? -45 : 45);

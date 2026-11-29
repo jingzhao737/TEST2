@@ -7,16 +7,15 @@
 <meta name="format-detection" content="telephone=no, date=no">
 <link rel="icon" href="data:,">
 <title>Portfolio 鈥?Visual Art &amp; Design</title>
-<link rel="preload" href="Font/Google_Sans/GoogleSans-Regular.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="preload" href="Font/Google_Sans/GoogleSans-Bold.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="preload" href="Font/Font2/ClimateCrisis-Regular-VariableFont_YEAR.woff2" as="font" type="font/woff2" crossorigin>
 <style>
-@font-face{font-family:'Google Sans';src:url('Font/Google_Sans/GoogleSans-Regular.ttf') format('truetype');font-weight:400;font-style:normal;font-display:swap}
-@font-face{font-family:'Google Sans';src:url('Font/Google_Sans/GoogleSans-Italic.ttf') format('truetype');font-weight:400;font-style:italic;font-display:swap}
-@font-face{font-family:'Google Sans';src:url('Font/Google_Sans/GoogleSans-Medium.ttf') format('truetype');font-weight:500;font-style:normal;font-display:swap}
-@font-face{font-family:'Google Sans';src:url('Font/Google_Sans/GoogleSans-SemiBold.ttf') format('truetype');font-weight:600;font-style:normal;font-display:swap}
-@font-face{font-family:'Google Sans';src:url('Font/Google_Sans/GoogleSans-Bold.ttf') format('truetype');font-weight:700;font-style:normal;font-display:swap}
+@font-face{font-family:'Google Sans';src:url('Font/Google_Sans/GoogleSans-Regular.woff2') format('woff2');font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:'Google Sans';src:url('Font/Google_Sans/GoogleSans-Italic.woff2') format('woff2');font-weight:400;font-style:italic;font-display:swap}
+@font-face{font-family:'Google Sans';src:url('Font/Google_Sans/GoogleSans-Medium.woff2') format('woff2');font-weight:500;font-style:normal;font-display:swap}
+@font-face{font-family:'Google Sans';src:url('Font/Google_Sans/GoogleSans-SemiBold.woff2') format('woff2');font-weight:600;font-style:normal;font-display:swap}
+@font-face{font-family:'Google Sans';src:url('Font/Google_Sans/GoogleSans-Bold.woff2') format('woff2');font-weight:700;font-style:normal;font-display:swap}
 </style>
-<link rel="stylesheet" href="styles.css?v=35">
+<link rel="stylesheet" href="styles.css?v=40">
 <script type="importmap">
 {
   "imports": {
@@ -32,6 +31,7 @@
 </script>
 </head>
 <body>
+<div class="theme-backdrop" id="themeBackdrop" aria-hidden="true"></div>
 <div class="scroll-bar" id="scrollBar"><div class="scroll-thumb" id="scrollThumb"></div><div class="scroll-dot-marker" data-target="#home"></div><div class="scroll-dot-marker" data-target="#work"></div><div class="scroll-dot-marker" data-target="#ice"></div><div class="scroll-dot-marker" data-target="#showcase"></div><div class="scroll-dot-marker" data-target="#motion"></div><div class="scroll-dot-marker" data-target="#about"></div></div>
 
 <svg width="0" height="0" style="position: absolute; pointer-events: none;">
@@ -123,19 +123,7 @@
 </div>
 <div class="page-transition" id="pageTransition"></div>
 <canvas class="works-webgl-canvas" id="worksWebGLCanvas"></canvas>
-<div class="loader" id="loader">
-  <!-- Corner HUD Diagnostics -->
-  <div class="loader-hud hud-tl">[ PROCESS // BOOTSTRAP_SEQUENCE ]</div>
-  <div class="loader-hud hud-tr">[ DISPLAY // VERTEX_REFRACT_2.0 ]</div>
-  <div class="loader-hud hud-bl">[ ENGINE // THREE.JS_FLUID_GPU ]</div>
-  <div class="loader-hud hud-br">[ ARCHIVE // SHANGHAI_31.23°N ]</div>
-
-  <div class="loader-inner">
-    <div class="loader-number" id="loaderNumber">0<span class="pct">%</span></div>
-    <div class="loader-bar-track"><div class="loader-bar-fill" id="loaderBar"></div></div>
-    <p class="loader-sub">Crescent Portfolio</p>
-  </div>
-</div>
+<div class="loader" id="loader" aria-hidden="true"></div>
 
 <nav class="nav" id="nav">
   <div class="nav-glass-bg" id="navGlassBg">
@@ -248,7 +236,7 @@
 
 <!-- 鈺愨晲鈺愨晲鈺?3D ICE CRYSTAL 鈺愨晲鈺愨晲鈺?-->
 <section class="ice-section" id="ice">
-  <div class="ice-header anim-up">
+  <div class="ice-header">
     <p class="section-tag">3D Exploration</p>
     <h2 class="section-heading">VISION</h2>
   </div>
@@ -260,6 +248,7 @@
   </div>
   <div class="ice-container">
     <canvas class="ice-canvas" id="iceCanvas"></canvas>
+    <p class="ice-status" id="iceStatus" role="status" hidden></p>
     <div class="ice-hint">
       <span>Drag to rotate</span>
       <span class="ice-hint-sep"></span>
@@ -578,31 +567,62 @@
 </div>
 
 <script type="module" src="js/modules/data.js"></script>
-<script type="module" src="js/modules/theme.js"></script>
+<script type="module" src="js/modules/theme.js?v=36"></script>
 <script type="module" src="js/modules/color-console.js"></script>
 <script type="module" src="js/modules/cursor.js"></script>
-<script type="module" src="js/modules/loader.js?v=35"></script>
 <script type="module" src="js/modules/nav.js"></script>
 <!-- <script type="module" src="js/modules/hover-preview.js"></script> -->
 
 <script type="module" src="js/modules/showcase.js"></script>
-<script type="module" src="js/modules/works-entrance.js"></script>
+<script type="module" src="js/modules/works-entrance.js?v=37"></script>
 <script type="module" src="js/modules/scroll-reveal.js"></script>
 <script type="module" src="js/modules/counter.js"></script>
 <script type="module" src="js/modules/poetry.js"></script>
-<script type="module" src="js/modules/work-detail.js"></script>
-<script type="module" src="js/modules/hash-router.js?v=35"></script>
+<script type="module" src="js/modules/work-detail.js?v=36"></script>
+<script type="module" src="js/modules/hash-router.js?v=36"></script>
 <script type="module" src="js/modules/motion-carousel.js"></script>
-<script type="module" src="js/modules/stars.js"></script>
-<script type="module" src="js/modules/hanging-circles.js"></script>
-<script type="module" src="js/modules/back-to-top.js"></script>
-<script type="module" src="js/modules/nav-waveform.js"></script>
+<script type="module" src="js/modules/stars.js?v=39"></script>
+<script type="module" src="js/modules/hanging-circles.js?v=36"></script>
+<script type="module" src="js/modules/back-to-top.js?v=36"></script>
+<script type="module" src="js/modules/nav-waveform.js?v=36"></script>
 <script type="module" src="js/modules/sound-effects.js"></script>
-<script type="module" src="js/modules/crescent.js?v=35"></script>
-<script type="module" src="js/modules/laser-lines.js"></script>
+<script type="module" src="js/modules/crescent.js?v=36"></script>
+<script type="module" src="js/modules/laser-lines.js?v=38"></script>
 
-<script type="module" src="ice.js?v=35"></script>
-<script type="module" src="js/modules/premium-interactions.js?v=35"></script>
+<script type="module">
+  const iceContainer = document.querySelector('.ice-container');
+  if (iceContainer) {
+    const observer = new IntersectionObserver(async entries => {
+      if (!entries.some(entry => entry.isIntersecting)) return;
+      observer.disconnect();
+      const status = document.getElementById('iceStatus');
+      const controls = document.querySelectorAll('.hdr-ring');
+      controls.forEach(button => { button.disabled = true; });
+      status.textContent = 'Loading 3D preview…';
+      status.hidden = false;
+      try {
+        const { initIce } = await import('./ice.js?v=40');
+        await initIce();
+        controls.forEach(button => { button.disabled = false; });
+        if (!matchMedia('(prefers-reduced-motion: reduce)').matches && typeof status.animate === 'function') {
+          const reveal = status.animate([{ opacity: 1 }, { opacity: 0 }], {
+            duration: 400, easing: 'ease-out', fill: 'forwards'
+          });
+          await reveal.finished;
+          status.hidden = true;
+          reveal.cancel();
+        } else {
+          status.hidden = true;
+        }
+      } catch (error) {
+        status.textContent = '3D preview unavailable.';
+        console.error('Unable to load the crystal scene:', error);
+      }
+    }, { rootMargin: '300px 0px' });
+    observer.observe(iceContainer);
+  }
+</script>
+<script type="module" src="js/modules/premium-interactions.js?v=37"></script>
 <script type="module" src="js/modules/webgl-preview.js?v=35"></script>
 <div class="gallery-lightbox" id="galleryLightbox" aria-hidden="true">
   <button class="lightbox-close" aria-label="Close">&times;</button>

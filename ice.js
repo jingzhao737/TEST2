@@ -4,7 +4,6 @@
 
 import * as THREE from 'three';
 import { TrackballControls } from 'three/examples/jsm/controls/TrackballControls.js';
-import { EXRLoader } from 'three/examples/jsm/loaders/EXRLoader.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -15,7 +14,6 @@ import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 const LensFlareShader = {
   uniforms: {
     tDiffuse: { value: null },
-    tBloom:   { value: null },
     resolution: { value: new THREE.Vector2(1, 1) },
     intensity:  { value: 1.2 },
   },
@@ -43,7 +41,7 @@ const LensFlareShader = {
       vec4 flare = vec4(0.0);
       float ghostCount = 6.0;
 
-      for (float i = 1.0; i <= 6.0; i += 1.0) {
+      for (float i = 1.0; i < 6.0; i += 1.0) {
         float offset = i / ghostCount;
         float falloff = pow(1.0 - offset, 3.0);
         vec2 ghostUv = uv - dir * offset * 0.35;
@@ -61,7 +59,6 @@ const LensFlareShader = {
         if (i == 3.0) tint = vec3(0.3, 0.9, 0.2);
         if (i == 4.0) tint = vec3(0.9, 0.2, 0.7);
         if (i == 5.0) tint = vec3(0.7, 0.5, 0.2);
-        if (i == 6.0) tint = vec3(1.0, 0.8, 0.4);
 
         float sizeFalloff = 1.0 - offset * 0.5;
         float ghostWeight = ghostBright * falloff * 0.25 * sizeFalloff;
@@ -87,13 +84,15 @@ const LensFlareShader = {
       // ── Anamorphic streak ──
       vec2 texel = 1.0 / resolution;
       vec3 streak = vec3(0.0);
-      for (float i = -15.0; i <= 15.0; i += 1.0) {
-        float t = i / 15.0;
+      // The original 31 taps covered only six CSS pixels. The wider spacing
+      // retains the same extent and weight without oversampling each pixel.
+      for (float i = -3.0; i <= 3.0; i += 1.0) {
+        float t = i / 3.0;
         vec2 offset = vec2(t * texel.x * 3.0, t * texel.y * 1.0);
         vec4 s = texture2D(tDiffuse, uv + offset);
         float b = dot(s.rgb, vec3(0.2126, 0.7152, 0.0722));
         float w = exp(-abs(t) * 2.5);
-        streak += s.rgb * b * w * 0.08;
+        streak += s.rgb * b * w * 0.369;
       }
 
       // ── Composite ──
@@ -107,13 +106,48 @@ const LensFlareShader = {
   `
 };
 
-(async function() {
+async function loadHdrTexture(path) {
+  let worker;
+  try {
+    worker = new Worker(new URL('./js/modules/ice-hdr-worker.js', import.meta.url), { type: 'module' });
+    const pixels = await new Promise((resolve, reject) => {
+      worker.onmessage = ({ data }) => data.error ? reject(new Error(data.error)) : resolve(data);
+      worker.onerror = reject;
+      worker.onmessageerror = reject;
+      worker.postMessage(new URL(path, document.baseURI).href);
+    });
+
+    const texture = new THREE.DataTexture(pixels.data, pixels.width, pixels.height, pixels.format, pixels.type);
+    texture.minFilter = texture.magFilter = THREE.LinearFilter;
+    texture.needsUpdate = true;
+    return texture;
+  } catch {
+    const { EXRLoader } = await import('three/examples/jsm/loaders/EXRLoader.js');
+    return new EXRLoader().loadAsync(path);
+  } finally {
+    worker?.terminate();
+  }
+}
+
+function crystalPixelRatio(width, height) {
+  const pixelBudget = 900_000;
+  return Math.min(window.devicePixelRatio || 1, 1.5, Math.sqrt(pixelBudget / (width * height)));
+}
+
+const hdrPaths = [
+  'images/exr/field_02k.exr',
+  'images/exr/orchard_01k.exr',
+  'images/exr/overcast_02k.exr',
+];
+
+export async function initIce() {
   const container = document.querySelector('.ice-container');
   if (!container) return;
+  const defaultTexture = Promise.allSettled([loadHdrTexture(hdrPaths[0])]);
 
   // ═══ Renderer ═══
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  const renderer = new THREE.WebGLRenderer({ alpha: false, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(crystalPixelRatio(container.clientWidth, container.clientHeight));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.15;
   renderer.setSize(container.clientWidth, container.clientHeight, false);
@@ -143,6 +177,12 @@ const LensFlareShader = {
     0.50   // threshold
   );
   composer.addPass(bloomPass);
+  const bloomScale = 0.75;
+  const sizeBloom = (w, h) => {
+    const scale = renderer.getPixelRatio() * bloomScale;
+    bloomPass.setSize(w * scale, h * scale);
+  };
+  sizeBloom(container.clientWidth, container.clientHeight);
 
   const lensFlarePass = new ShaderPass(LensFlareShader);
   lensFlarePass.uniforms['resolution'].value.set(
@@ -236,39 +276,29 @@ const LensFlareShader = {
 
   // ═══ HDR ═══
   const pmremGen = new THREE.PMREMGenerator(renderer);
-  pmremGen.compileCubemapShader();
-
-  const hdrDefs = [
-    { label: 'field',    path: 'images/exr/field_02k.exr' },
-    { label: 'orchard',  path: 'images/exr/orchard_01k.exr' },
-    { label: 'overcast', path: 'images/exr/overcast_02k.exr' }
-  ];
+  pmremGen.compileEquirectangularShader();
 
   const hdrCache = [];
   let currentHdr = 0;
   let loadingHdr = false;
 
-  function loadHdr(idx) {
-    if (hdrCache[idx]) return Promise.resolve(hdrCache[idx]);
-    const def = hdrDefs[idx];
-    if (!def) return Promise.reject(new Error('Invalid HDR index'));
+  async function loadHdr(idx, decodedTexture) {
+    if (hdrCache[idx]) return hdrCache[idx];
+    const path = hdrPaths[idx];
+    if (!path) throw new Error('Invalid HDR index');
 
     const btn = document.querySelector(`.hdr-ring[data-hdr="${idx}"]`);
     if (btn) btn.classList.add('loading');
 
-    return new Promise((resolve, reject) => {
-      new EXRLoader().load(def.path, (tex) => {
-        tex.mapping = THREE.EquirectangularReflectionMapping;
-        tex.colorSpace = THREE.LinearSRGBColorSpace;
-        const env = pmremGen.fromEquirectangular(tex).texture;
-        hdrCache[idx] = { tex, env };
-        if (btn) btn.classList.remove('loading');
-        resolve(hdrCache[idx]);
-      }, undefined, (err) => {
-        if (btn) btn.classList.remove('loading');
-        reject(err);
-      });
-    });
+    try {
+      const tex = decodedTexture ?? await loadHdrTexture(path);
+      tex.mapping = THREE.EquirectangularReflectionMapping;
+      tex.colorSpace = THREE.LinearSRGBColorSpace;
+      const env = pmremGen.fromEquirectangular(tex).texture;
+      return (hdrCache[idx] = { tex, env });
+    } finally {
+      btn?.classList.remove('loading');
+    }
   }
 
   function applyHdr(idx) {
@@ -288,7 +318,9 @@ const LensFlareShader = {
   }
 
   try {
-    await loadHdr(0);
+    const [result] = await defaultTexture;
+    if (result.status === 'rejected') throw result.reason;
+    await loadHdr(0, result.value);
     applyHdr(0);
   } catch (err) {
     console.error('Error loading default HDR:', err);
@@ -330,14 +362,26 @@ const LensFlareShader = {
   controls.dynamicDampingFactor = 0.08;
   controls.target.set(0, 0, 0);
   controls.update();
+  let rotating = false;
+  let interactUntil = 0;
+  controls.addEventListener('start', () => { rotating = true; });
+  controls.addEventListener('end', () => {
+    rotating = false;
+    interactUntil = performance.now() + 650;
+  });
 
   // ═══ Resize ═══
   function resize() {
     const w = container.clientWidth, h = container.clientHeight;
     if (w === 0 || h === 0) return;
+    const ratio = crystalPixelRatio(w, h);
+    if (ratio !== renderer.getPixelRatio()) {
+      renderer.setPixelRatio(ratio);
+      composer.setPixelRatio(ratio);
+    }
     renderer.setSize(w, h, false);
     composer.setSize(w, h);
-    bloomPass.setSize(w, h);
+    sizeBloom(w, h);
     lensFlarePass.uniforms['resolution'].value.set(w, h);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
@@ -362,6 +406,7 @@ const LensFlareShader = {
   }
 
   function applyZoom(val) {
+    interactUntil = performance.now() + 650;
     var dist = zoomMax - val * (zoomMax - zoomMin);
     var currentDist = camera.position.length();
     if (currentDist < 0.001) return;
@@ -451,20 +496,32 @@ const LensFlareShader = {
   } // end zoomSlider check
 
   // ═══ Loop ═══
-  let visible = true;
-  new IntersectionObserver(e => { visible = e[0].isIntersecting; }, { threshold: 0.05 }).observe(container);
+  let visible = false;
+  let frameId = 0;
+  let lastTime = 0;
+  let nextFrameAt = 0;
+  let firstFrame;
 
-  let lastTime = performance.now();
-  function animate() {
-    requestAnimationFrame(animate);
-    if (!visible) return;
+  function syncAnimation() {
+    if (visible && !document.hidden) {
+      if (!frameId) frameId = requestAnimationFrame(animate);
+    } else {
+      cancelAnimationFrame(frameId);
+      frameId = 0;
+      lastTime = 0;
+      nextFrameAt = 0;
+    }
+  }
 
-    // Keep background rendering active continuously for seamless transition blending
-    const now = performance.now();
-    const dt = Math.min((now - lastTime) / 1000, 0.1);
+  function animate(now) {
+    frameId = requestAnimationFrame(animate);
+    if (now + 0.75 < nextFrameAt) return;
+
+    const interval = 1000 / (rotating || now < interactUntil ? 60 : 45);
+    nextFrameAt = Math.max(nextFrameAt + interval, now);
+    const dt = lastTime ? Math.min((now - lastTime) / 1000, 0.1) : 0;
     lastTime = now;
-    // TrackballControls 不自带 autoRotate，手动旋转
-    const ra = 0.0025;
+    const ra = rotating ? 0 : dt * 0.15;
     const px = camera.position.x, pz = camera.position.z;
     camera.position.x = px * Math.cos(ra) + pz * Math.sin(ra);
     camera.position.z = -px * Math.sin(ra) + pz * Math.cos(ra);
@@ -489,7 +546,30 @@ const LensFlareShader = {
       b.rotation.z += d.rotSpeed * 0.5 * dt;
     }
 
-    composer.render();
+    try {
+      composer.render();
+    } catch (error) {
+      if (!firstFrame) throw error;
+      firstFrame.reject(error);
+      firstFrame = null;
+      renderVisibility.disconnect();
+      document.removeEventListener('visibilitychange', syncAnimation);
+      visible = false;
+      syncAnimation();
+      return;
+    }
+    if (firstFrame) {
+      firstFrame.resolve();
+      firstFrame = null;
+    }
   }
-  animate();
-})();
+  await renderer.compileAsync(scene, camera);
+  const renderVisibility = new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting && entry.intersectionRatio >= 0.05;
+    syncAnimation();
+  }, { threshold: 0.05 });
+  const ready = new Promise((resolve, reject) => { firstFrame = { resolve, reject }; });
+  renderVisibility.observe(container);
+  document.addEventListener('visibilitychange', syncAnimation);
+  return ready;
+}

@@ -157,8 +157,6 @@ import * as THREE from 'three';
       '#work .section-tag',
       '#work .section-heading',
       '#work .works-count',
-      '#ice .section-tag',
-      '#ice .section-heading',
       '#showcase .section-tag',
       '#showcase .section-heading',
       '.showcase-text-item .section-tag',
@@ -785,27 +783,32 @@ import * as THREE from 'three';
     pointer.color.setRGB(r * 0.4 + 0.1, g * 0.2 + 0.2, b * 0.7 + 0.3);
   }
 
-  function updatePointer(clientX, clientY) {
+  const crystalControls = '.ice-container, .zoom-slider';
+
+  function updatePointer(clientX, clientY, inject = true) {
     pointer.px = pointer.x;
     pointer.py = pointer.y;
     pointer.x = clientX / window.innerWidth;
     pointer.y = 1.0 - (clientY / window.innerHeight);
-    pointer.targetDx = pointer.x - pointer.px;
-    pointer.targetDy = pointer.y - pointer.py;
-    pointer.moved = true;
+    pointer.targetDx = inject ? pointer.x - pointer.px : 0;
+    pointer.targetDy = inject ? pointer.y - pointer.py : 0;
+    pointer.moved = inject;
   }
 
   window.addEventListener('mousemove', (e) => {
-    updatePointer(e.clientX, e.clientY);
+    if (window.__isDraggingTheme) return;
+    updatePointer(e.clientX, e.clientY, !e.target.closest?.(crystalControls));
   });
 
   window.addEventListener('touchmove', (e) => {
+    if (window.__isDraggingTheme) return;
     if (e.touches.length > 0) {
-      updatePointer(e.touches[0].clientX, e.touches[0].clientY);
+      updatePointer(e.touches[0].clientX, e.touches[0].clientY, !e.target.closest?.(crystalControls));
     }
   }, { passive: true });
 
   window.addEventListener('mousedown', (e) => {
+    if (e.target.closest?.(`#navThemeAnchor, ${crystalControls}`)) return;
     isPointerDown = true;
     const x = e.clientX / window.innerWidth;
     const y = 1.0 - (e.clientY / window.innerHeight);
@@ -813,6 +816,7 @@ import * as THREE from 'three';
   });
 
   window.addEventListener('touchstart', (e) => {
+    if (e.target.closest?.(`#navThemeAnchor, ${crystalControls}`)) return;
     isPointerDown = true;
     if (e.touches.length > 0) {
       const x = e.touches[0].clientX / window.innerWidth;
@@ -830,6 +834,7 @@ import * as THREE from 'three';
 
   window.addEventListener('mouseup', releasePointer);
   window.addEventListener('touchend', releasePointer);
+  window.addEventListener('touchcancel', releasePointer);
   window.addEventListener('mouseleave', releasePointer);
 
   let dividers = [];
@@ -878,19 +883,31 @@ import * as THREE from 'three';
   function syncTheme() {
     const isLight = document.documentElement.classList.contains('light');
     matDisplay.uniforms.uIsLightMode.value = isLight ? 1.0 : 0.0;
-    if (typeof cacheLayoutCoords === 'function') cacheLayoutCoords();
+    needsTextCanvasUpdate = true;
   }
   syncTheme();
-  const themeObserver = new MutationObserver(syncTheme);
-  themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+  window.addEventListener('themeChanged', syncTheme);
 
   const clock = new THREE.Clock();
+  const crystal = document.querySelector('.ice-container');
+  let crystalInView = false;
+  let nextBackdropFrame = 0;
+  if (crystal) {
+    new IntersectionObserver(([entry]) => {
+      crystalInView = entry.intersectionRatio >= 0.55;
+      nextBackdropFrame = 0;
+    }, { threshold: 0.55 }).observe(crystal);
+  }
 
-  function animate() {
+  function animate(now = performance.now()) {
     requestAnimationFrame(animate);
     if (!isVisible) return;
 
-    // Keep background rendering active continuously for seamless transition blending
+    // Leave GPU time for the crystal while most of its opaque canvas is visible.
+    if (crystalInView) {
+      if (now + 0.75 < nextBackdropFrame) return;
+      nextBackdropFrame = Math.max(nextBackdropFrame + 1000 / 30, now);
+    }
 
     const dt = Math.min(clock.getDelta(), 0.033);
     const time = clock.getElapsedTime();

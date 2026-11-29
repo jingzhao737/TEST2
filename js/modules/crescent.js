@@ -36,6 +36,7 @@ window.revealHeroTitle = function() {
   // ── Timeline ───────────────────────────────────────────────────────────────
   const tl = gsap.timeline({
     defaults: { ease: 'power4.out', duration: 1.3 },
+    paused: true,
     repeat: -1,
     repeatDelay: 0
   });
@@ -148,6 +149,7 @@ window.revealHeroTitle = function() {
   }
 
   // ── HOLD ───────────────────────────────────────────────────────────────────
+  tl.add('ready');
   tl.add('hold', '+=4.5');
 
   // ── EXIT ───────────────────────────────────────────────────────────────────
@@ -209,9 +211,9 @@ window.revealHeroTitle = function() {
   if (metas.length > 0) tl.to(metas, { opacity: 0, y: -5, duration: 0.32, ease: 'power2.in' }, 'hold+=0.06');
   if (subtitle) tl.to(subtitle, { opacity: 0, y: -14, filter: 'blur(4px)', duration: 0.4, ease: 'power2.in' }, 'hold+=0.14');
   if (scrollHint) tl.to(scrollHint, { opacity: 0, duration: 0.32, ease: 'power2.in' }, 'hold+=0.18');
+  tl.play('ready');
 };
 
-// Handle race condition: if loader finished before this script was loaded
-if (window.loaderFinished) {
+if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
   window.revealHeroTitle();
 }
